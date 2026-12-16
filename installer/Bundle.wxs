@@ -1,0 +1,37 @@
+<!--
+  RemkeepStudio-Setup.exe: a setup wizard with the app icon on its window and taskbar button,
+  wrapping the Velopack MSI (vpk pack - -msi), which it installs for the current user.
+  Build (from the repo root):
+    installer/Make-PerUserMsi.ps1
+    wix build installer/Bundle.wxs -ext <path to WixToolset.BootstrapperApplications.wixext.dll> -arch x64
+        -d MsiPath=Releases/RemkeepStudio-peruser.msi -d Version={version} -o Releases/RemkeepStudio-Setup.exe
+  Version is the release version (1.0.0): Installed Apps shows it. The MSI's own version has four parts (1.0.0.0).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+
+  <Bundle Name="Remkeep Studio"
+          Manufacturer="Khvicha Gvalia"
+          Version="$(Version)"
+          UpgradeCode="98F964F4-2E35-4E5A-8951-0DC172FB1BB6"
+          IconSourceFile="RemkeepStudio.App\Assets\Remkeep.ico"
+          DisableModify="yes">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication
+          Theme="rtfLargeLicense"
+          ThemeFile="installer\Theme.xml"
+          LicenseFile="installer\License.rtf"
+          LogoFile="installer\logo.png"
+          ShowVersion="yes"
+          SuppressOptionsUI="yes"
+          LaunchTarget="[LocalAppDataFolder]RemkeepStudio\current\Remkeep.exe" />
+      <!-- The window and taskbar icon (Theme.xml, Window/@IconFile). -->
+      <Payload SourceFile="RemkeepStudio.App\Assets\Remkeep.ico" Name="Remkeep.ico" />
+    </BootstrapperApplication>
+
+    <Chain>
+      <MsiPackage Id="RemkeepMsi" SourceFile="$(MsiPath)" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>
