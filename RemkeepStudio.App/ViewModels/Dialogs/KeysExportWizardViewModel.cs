@@ -383,7 +383,7 @@ public sealed partial class KeysExportWizardViewModel : WizardViewModel
         switch (type)
         {
             case RedisType.String:
-                var value = (await db.StringGetAsync(key)).ToString() ?? "";
+                var value = CsvExport.Text(await db.StringGetAsync(key));
 
                 if (includeKeyInStringRow)
                 {
@@ -397,26 +397,26 @@ public sealed partial class KeysExportWizardViewModel : WizardViewModel
                 rows++;
                 break;
             case RedisType.List:
-                foreach (var item in await db.ListRangeAsync(key)) { CsvExport.AppendRow(csv, item.ToString() ?? ""); rows++; }
+                foreach (var item in await db.ListRangeAsync(key)) { CsvExport.AppendRow(csv, CsvExport.Text(item)); rows++; }
                 break;
             case RedisType.Set:
-                foreach (var item in await db.SetMembersAsync(key)) { CsvExport.AppendRow(csv, item.ToString() ?? ""); rows++; }
+                foreach (var item in await db.SetMembersAsync(key)) { CsvExport.AppendRow(csv, CsvExport.Text(item)); rows++; }
                 break;
             case RedisType.SortedSet:
                 foreach (var item in await db.SortedSetRangeByRankWithScoresAsync(key))
                 {
-                    CsvExport.AppendRow(csv, item.Score.ToString("R", CultureInfo.InvariantCulture), item.Element.ToString() ?? "");
+                    CsvExport.AppendRow(csv, item.Score.ToString("R", CultureInfo.InvariantCulture), CsvExport.Text(item.Element));
                     rows++;
                 }
                 break;
             case RedisType.Hash:
-                foreach (var item in await db.HashGetAllAsync(key)) { CsvExport.AppendRow(csv, item.Name.ToString() ?? "", item.Value.ToString() ?? ""); rows++; }
+                foreach (var item in await db.HashGetAllAsync(key)) { CsvExport.AppendRow(csv, CsvExport.Text(item.Name), CsvExport.Text(item.Value)); rows++; }
                 break;
             case RedisType.Stream:
                 // One row per entry: its ID and its fields as a JSON object.
                 foreach (var entry in await db.StreamRangeAsync(key))
                 {
-                    CsvExport.AppendRow(csv, entry.Id.ToString(), StreamFields.ToJson(entry.Values.Select(v => (v.Name.ToString(), v.Value.ToString()))));
+                    CsvExport.AppendRow(csv, entry.Id.ToString(), StreamFields.ToJson(entry.Values.Select(v => (CsvExport.Text(v.Name), CsvExport.Text(v.Value)))));
                     rows++;
                 }
                 break;

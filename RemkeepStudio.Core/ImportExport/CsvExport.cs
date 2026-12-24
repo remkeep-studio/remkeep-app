@@ -22,6 +22,26 @@ public static class CsvExport
     public const string Marker = "#RemkeepStudio";
 
     /// <summary>
+    /// A value as CSV text. Bytes that aren't UTF-8 (compressed or serialized data) can't go through a text file
+    /// unchanged: written anyway, an import would put back different bytes. So the key fails instead, and the
+    /// export's error handling decides whether to go on.
+    /// </summary>
+    public static string Text(StackExchange.Redis.RedisValue value)
+    {
+        if (value.IsNull)
+        {
+            return "";
+        }
+
+        if (!System.Text.Unicode.Utf8.IsValid((byte[])value))
+        {
+            throw new InvalidDataException("It holds binary data (not UTF-8 text), which a CSV file can't keep unchanged, so it was not exported.");
+        }
+
+        return value.ToString();
+    }
+
+    /// <summary>
     /// Quotes a field when it contains the separator, a quote, a line break, or leading/trailing
     /// spaces, doubling any quotes inside (RFC 4180). Values used to be written raw, so a comma or
     /// newline in a key or value split it across columns or rows.
