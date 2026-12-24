@@ -85,7 +85,7 @@ public sealed partial class ConsoleViewModel : PanelViewModel, IConnectionDocume
 
         var database = _session.Database == 0 ? "" : $"[{_session.Database}]";
 
-        return $"{_connection.ConnectionString}{database}> ";
+        return $"{_connection.Address}{database}> ";
     }
 
     private void Write(string text, ConsoleLineKind kind)

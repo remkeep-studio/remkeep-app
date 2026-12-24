@@ -38,6 +38,15 @@ public partial class ServerExplorerViewModel : ViewModelBase
         _shell = shell;
 
         Nodes.CollectionChanged += (_, _) => RefreshCommands();
+
+        // After a Sentinel failover the badge's tooltip names the new primary.
+        _redis.PrimaryChanged += (_, connectionId) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var server in Nodes.Where(n => n.IsServer && n.IsConnected && n.ConnectionId == connectionId).ToList())
+            {
+                _ = ShowServerBadge(server);
+            }
+        });
     }
 
     /// <param name="connection"></param>
@@ -228,19 +237,31 @@ public partial class ServerExplorerViewModel : ViewModelBase
         return node;
     }
 
-    /// <summary>Marks a cluster's server with the Cluster badge, its nodes in the tooltip.</summary>
-    private async Task ShowClusterBadge(ExplorerNode server)
+    /// <summary>
+    /// Marks a cluster's server with the Cluster badge, its nodes in the tooltip, and a Sentinel connection with
+    /// the Sentinel badge, its primary, replicas and Sentinels in the tooltip.
+    /// </summary>
+    private async Task ShowServerBadge(ExplorerNode server)
     {
-        var nodes = await Task.Run(() => _redis.GetClusterNodes(server.ConnectionId));
+        var (nodes, sentinel) = await Task.Run(() =>
+            (_redis.GetClusterNodes(server.ConnectionId), _redis.GetSentinelInfo(server.ConnectionId)));
 
         server.IsCluster = nodes.Count > 0;
+        server.IsSentinel = sentinel is not null;
 
-        if (server.IsCluster)
+        if (sentinel is not null)
+        {
+            server.BadgeTip = $"Sentinel service \"{sentinel.ServiceName}\"\n" +
+                              $"Primary: {sentinel.Primary ?? "none"}\n" +
+                              $"Replicas: {(sentinel.Replicas.Count == 0 ? "none" : string.Join(", ", sentinel.Replicas))}\n" +
+                              $"Sentinels: {string.Join(", ", sentinel.Sentinels)}";
+        }
+        else if (server.IsCluster)
         {
             var primaries = nodes.Count(n => !n.IsReplica);
             var replicas = nodes.Count - primaries;
 
-            server.ClusterSummary = $"Redis Cluster: {primaries} {(primaries == 1 ? "primary" : "primaries")}, " +
+            server.BadgeTip = $"Redis Cluster: {primaries} {(primaries == 1 ? "primary" : "primaries")}, " +
                                     $"{replicas} {(replicas == 1 ? "replica" : "replicas")}\n" +
                                     string.Join("\n", nodes.Select(n => $"{n.Name}{(n.IsReplica ? " (replica)" : "")}"));
         }
@@ -290,7 +311,7 @@ public partial class ServerExplorerViewModel : ViewModelBase
 
         if (ok && server.IsConnected)
         {
-            await ShowClusterBadge(server);
+            await ShowServerBadge(server);
         }
 
         if (!ok)
@@ -538,6 +559,7 @@ public partial class ServerExplorerViewModel : ViewModelBase
         server.IsExpanded = false;
         server.IsConnected = false;
         server.IsCluster = false;
+        server.IsSentinel = false;
         server.ResetChildren();
 
         SelectedNode = server;

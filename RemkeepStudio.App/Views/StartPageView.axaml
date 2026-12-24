@@ -126,23 +126,6 @@
             <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}" />
         </Style>
 
-        <!-- All / Pinned -->
-        <Style Selector="ToggleButton.segment">
-            <Setter Property="Padding" Value="10,3" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style Selector="ToggleButton.segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource HoverBackground}" />
-        </Style>
-        <Style Selector="ToggleButton.segment:checked /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ToolCheckedBackground}" />
-            <Setter Property="Foreground" Value="{DynamicResource TabItemHeaderForegroundUnselected}" />
-        </Style>
-
         <!-- The empty state's main button: the one accent on the page -->
         <Style Selector="Button.accent">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />

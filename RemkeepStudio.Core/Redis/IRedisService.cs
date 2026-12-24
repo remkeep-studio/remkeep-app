@@ -33,6 +33,10 @@ public interface IRedisService
     bool IsCluster(string connectionId);
     /// <summary>A cluster's nodes, primaries first; empty for a server that isn't a cluster.</summary>
     IReadOnlyList<ClusterNodeModel> GetClusterNodes(string connectionId);
+    /// <summary>A Sentinel connection's service, primary, replicas and Sentinels; null for any other connection.</summary>
+    SentinelInfo GetSentinelInfo(string connectionId);
+    /// <summary>Raised (with the connection's id) when a Sentinel connection's primary changes; it may come on any thread.</summary>
+    event EventHandler<string> PrimaryChanged;
     Task<Dictionary<int, int>> GetDatabases(string connectionId, CancellationToken ct = default);
     Task<long> GetDatabaseSize(string connectionId, int databaseId);
     Task FlushDatabase(string connectionId, int databaseId);

@@ -9,7 +9,9 @@
 
     <!-- General / Sign-in / Security / Advanced, Test Connection bottom left, Connect / Cancel bottom right.
          Every tab is a form (Themes/Controls.axaml, "Form layout"); the tab control is as tall as the
-         tallest tab (Security with SSL), so switching tabs never resizes the dialog. -->
+         tallest tab (Security with SSL chosen) and no taller: its last
+         field ends 12 px above the page border, like the other edges. Switching tabs or Server / Sentinel
+         never resizes the dialog. Measure the pages again when a tab gains a row. -->
     <Window.Styles>
         <Style Selector="TabItem">
             <Setter Property="FontSize" Value="13" />
@@ -22,15 +24,26 @@
             <Button Classes="dialog" Content="Test Connection" Command="{Binding TestConnectionCommand}" />
         </c:DialogLayout.FooterContent>
 
-        <TabControl Classes="classic" Height="400">
+        <TabControl Classes="classic" Height="388">
 
             <!-- General -->
             <TabItem Header="General">
                 <StackPanel Classes="form">
-                    <c:SectionHeader Text="Connection Properties" />
+                    <!-- Server: one host. Sentinel: the Sentinels, separated by commas (one without a port uses
+                         Port), and the service name they watch, beside Database. -->
+                    <c:SectionHeader Text="Connection Properties">
+                        <c:SectionHeader.RightContent>
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <ToggleButton Classes="segment" Content="Server" IsChecked="{Binding !IsSentinel, Mode=OneWay}"
+                                              Command="{Binding SetSentinelCommand}" CommandParameter="{x:False}" />
+                                <ToggleButton Classes="segment" Content="Sentinel" IsChecked="{Binding IsSentinel, Mode=OneWay}"
+                                              Command="{Binding SetSentinelCommand}" CommandParameter="{x:True}" />
+                            </StackPanel>
+                        </c:SectionHeader.RightContent>
+                    </c:SectionHeader>
                     <Grid Classes="form" ColumnDefinitions="*,88" RowDefinitions="Auto,Auto">
-                        <TextBlock Text="Host:" />
-                        <TextBox Grid.Row="1" Text="{Binding Host}" />
+                        <TextBlock Text="{Binding HostLabel}" />
+                        <TextBox Grid.Row="1" Text="{Binding Host}" PlaceholderText="{Binding HostPlaceholder}" ToolTip.Tip="{Binding HostTip}" />
                         <TextBlock Grid.Column="1" Text="Port:" />
                         <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Port}" Minimum="1" Maximum="99999" FormatString="0" />
                     </Grid>
@@ -70,8 +83,10 @@
                                 <DataTemplate x:DataType="vm:ComboItem"><TextBlock Text="{Binding Name}" /></DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <TextBlock Grid.Column="1" Text="Service Name:" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ServiceName}" PlaceholderText="Used to resolve a service via sentinel." />
+                        <!-- Sentinel only: fills the space beside Database, so both modes have the same rows -->
+                        <TextBlock Grid.Column="1" Text="Service Name:" IsVisible="{Binding IsSentinel}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ServiceName}" PlaceholderText="e.g. mymaster"
+                                 IsVisible="{Binding IsSentinel}" />
                     </Grid>
 
                     <c:SectionHeader Text="Personalization" />

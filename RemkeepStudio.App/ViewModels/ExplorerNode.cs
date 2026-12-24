@@ -35,8 +35,15 @@ public partial class ExplorerNode(NodeKind kind, string name, ServerExplorerView
     [ObservableProperty]
     private bool _isCluster;
 
-    /// <summary>Server nodes: the cluster's primaries and replicas, e.g. "3 primaries, 3 replicas", for the badge's tooltip.</summary>
-    [ObservableProperty] private string _clusterSummary;
+    /// <summary>Server nodes: the connection goes through Sentinel (known once connected), shown as a badge.</summary>
+    [ObservableProperty]
+    private bool _isSentinel;
+
+    /// <summary>
+    /// Server nodes: the Cluster or Sentinel badge's tooltip: a cluster's primaries and replicas, or a Sentinel
+    /// connection's service, primary, replicas and Sentinels.
+    /// </summary>
+    [ObservableProperty] private string _badgeTip;
 
     /// <summary>Database nodes: the filter set with Filter Database, or null.</summary>
     [ObservableProperty]

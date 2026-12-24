@@ -142,8 +142,60 @@ public class ConnectionModel
     /// <summary>Pinned on the Start Window: listed first.</summary>
     public bool Pinned { get; set; }
 
+    /// <summary>
+    /// Raised when a Sentinel connection's primary changes (a failover), with the old and new primary as host:port.
+    /// Static, so the communicator hears every connection without subscribing to each.
+    /// </summary>
+    public static event Action<ConnectionModel, string, string> PrimaryChanged;
+
+    /// <summary>The primary last seen on a Sentinel connection, to notice a failover.</summary>
+    private string _primary;
+
+    /// <summary>Whether the connection goes through Sentinel: it has a service name, and Host lists the Sentinels.</summary>
     [JsonIgnore]
-    public string ConnectionString => $"{Host}:{Port}";
+    public bool IsSentinel => !string.IsNullOrWhiteSpace(ServiceName);
+
+    /// <summary>A Sentinel connection's Sentinels (<see cref="SentinelAddresses"/>); empty otherwise.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<(string Host, int Port)> Sentinels => IsSentinel ? SentinelAddresses.Parse(Host, Port) : [];
+
+    /// <summary>host:port, or a Sentinel connection's Sentinels separated by commas.</summary>
+    [JsonIgnore]
+    public string ConnectionString
+    {
+        get
+        {
+            if (!IsSentinel)
+            {
+                return $"{Host}:{Port}";
+            }
+
+            try
+            {
+                return string.Join(", ", Sentinels.Select(s => SentinelAddresses.Format(s.Host, s.Port)));
+            }
+            catch (FormatException)
+            {
+                return $"{Host}:{Port}";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Where commands go, for the Output window and the console prompt: the server, or a Sentinel connection's
+    /// current primary (its Sentinels until it is connected).
+    /// </summary>
+    [JsonIgnore]
+    public string Address => IsSentinel ? CurrentPrimary ?? ConnectionString : ConnectionString;
+
+    /// <summary>The host TLS certificates are checked against: Host, or a Sentinel connection's first Sentinel.</summary>
+    private string SslHostName => IsSentinel ? Sentinels[0].Host : Host;
+
+    /// <summary>The connected primary as host:port, without connecting; null when there is none.</summary>
+    [JsonIgnore]
+    public string CurrentPrimary => _connectionMultiplexer is { } connection && Primary(connection) is { } server
+        ? NodeName(server.EndPoint)
+        : null;
 
     [JsonIgnore]
     public bool IsConnected => _connectionMultiplexer?.IsConnected ?? false;
@@ -158,9 +210,44 @@ public class ConnectionModel
             _connectionMultiplexer = null;
             old?.Dispose();
 
-            _connectionMultiplexer = ConnectionMultiplexer.Connect(CreateConfiguration());
+            var connection = ConnectionMultiplexer.Connect(CreateConfiguration());
+            _connectionMultiplexer = connection;
+
+            if (IsSentinel)
+            {
+                _primary = CurrentPrimary;
+
+                // StackExchange.Redis follows a failover itself; these tell when it has, so the Output window can say so.
+                connection.ConfigurationChanged += (_, _) => CheckPrimary(connection);
+                connection.ConnectionRestored += (_, _) => CheckPrimary(connection);
+            }
         }
     }
+
+    /// <summary>Raises <see cref="PrimaryChanged"/> when the connection's primary is no longer the one last seen.</summary>
+    private void CheckPrimary(ConnectionMultiplexer connection)
+    {
+        // A multiplexer replaced by a reconnect may still raise events.
+        if (!ReferenceEquals(connection, _connectionMultiplexer) || Primary(connection) is not { } server)
+        {
+            return;
+        }
+
+        var now = NodeName(server.EndPoint);
+        var was = Interlocked.Exchange(ref _primary, now);
+
+        if (was is not null && was != now)
+        {
+            PrimaryChanged?.Invoke(this, was, now);
+        }
+    }
+
+    /// <summary>
+    /// The connected server that isn't a replica. After a Sentinel failover the old primary stays in the
+    /// multiplexer as a replica, so the first configured address is no longer the primary.
+    /// </summary>
+    private static IServer Primary(ConnectionMultiplexer connection) =>
+        connection.GetServers().FirstOrDefault(s => s.IsConnected && !s.IsReplica);
 
     /// <summary>
     /// Builds the options this connection opens with.
@@ -184,17 +271,29 @@ public class ConnectionModel
 
         var options = new ConfigurationOptions
         {
-            // The address as Redis knows it; NodeAddressTunnel decides where the socket really goes.
-            EndPoints = { ConnectionString },
             AllowAdmin = true,
             User = NullIfEmpty(User?.Trim()),
             Password = Password,
             ConnectTimeout = ConnectionTimeOut * 1000,
             SyncTimeout = ExecutionTimeOut * 1000,
-            ServiceName = ServiceName,
+            ServiceName = NullIfEmpty(ServiceName?.Trim()),
             AbortOnConnectFail = false,
             ClientName = Constants.ClientName
         };
+
+        // The addresses as Redis knows them; NodeAddressTunnel decides where the sockets really go. With a service
+        // name these are the Sentinels: StackExchange.Redis asks any of them that answers for the primary.
+        if (IsSentinel)
+        {
+            foreach (var (host, port) in Sentinels)
+            {
+                options.EndPoints.Add(host, port);
+            }
+        }
+        else
+        {
+            options.EndPoints.Add(ConnectionString);
+        }
 
         ApplySsl(options);
         ApplySignIn(options);
@@ -306,7 +405,10 @@ public class ConnectionModel
         }
     }
 
-    /// <summary>The server: the one configured endpoint, or a cluster's first primary.</summary>
+    /// <summary>
+    /// The server: the primary (a Sentinel connection's current one), else the configured endpoint (a replica
+    /// connected to directly, or a server that can't be reached yet); a cluster's first primary.
+    /// </summary>
     public IServer GetServer()
     {
         var connection = GetConnection();
@@ -316,7 +418,7 @@ public class ConnectionModel
             return GetPrimaries()[0];
         }
 
-        return connection.GetServer(connection.GetEndPoints().First());
+        return Primary(connection) ?? connection.GetServer(connection.GetEndPoints().First());
     }
 
     /// <summary>
@@ -428,7 +530,9 @@ public class ConnectionModel
             ConnectTimeout = ConnectionTimeOut * 1000,
             SyncTimeout = (int)Math.Min(int.MaxValue, commandTimeout.TotalMilliseconds),
             AsyncTimeout = (int)Math.Min(int.MaxValue, commandTimeout.TotalMilliseconds),
-            ServiceName = ServiceName,
+            // No service name: the main connection's addresses are already the data servers (a Sentinel
+            // connection's primary and replicas), and with one StackExchange.Redis would ask them for a primary
+            // as if they were Sentinels, which fails.
             AbortOnConnectFail = true,
             ClientName = Constants.ClientName + "-console"
         };
@@ -441,7 +545,7 @@ public class ConnectionModel
         if (UseSsl)
         {
             options.Ssl = true;
-            options.SslHost = Host;
+            options.SslHost = SslHostName;
 
             if (!string.IsNullOrWhiteSpace(SslAuthorityPath))
             {
@@ -534,8 +638,11 @@ public class ConnectionModel
 
         var auth = SshUseAgent ? SshTunnel.SshAuth.Agent : SshUsePrivateKey ? SshTunnel.SshAuth.PrivateKey : SshTunnel.SshAuth.Password;
 
+        // Every address goes through the tunnel (NodeAddressTunnel); its first forward is to the first one.
+        var (host, port) = IsSentinel ? Sentinels[0] : (Host, Port);
+
         _sshTunnel = SshTunnel.Open(new SshTunnel.Settings(
-            SshHost?.Trim(), SshPort, SshUser?.Trim(), auth, SshPassword, SshPrivateKeyPath, Host, Port,
+            SshHost?.Trim(), SshPort, SshUser?.Trim(), auth, SshPassword, SshPrivateKeyPath, host, port,
             TimeSpan.FromSeconds(ConnectionTimeOut > 0 ? ConnectionTimeOut : 30)));
 
         return _sshTunnel.LocalEndPoint;
@@ -556,8 +663,9 @@ public class ConnectionModel
 
         options.Ssl = true;
 
-        // The server's certificate has to be made out to the host being connected to.
-        options.SslHost = Host;
+        // The server's certificate has to be made out to the host being connected to (a Sentinel connection's
+        // first Sentinel; Host holds a list there).
+        options.SslHost = SslHostName;
 
         if (!string.IsNullOrWhiteSpace(SslAuthorityPath))
         {

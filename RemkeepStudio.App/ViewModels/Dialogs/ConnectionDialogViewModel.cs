@@ -31,6 +31,15 @@ public sealed partial class ConnectionDialogViewModel : DialogViewModel<Connecti
     [ObservableProperty] private bool _savePassword = true;
     [ObservableProperty] private ComboItem _database;
     [ObservableProperty] private string _serviceName;
+
+    /// <summary>
+    /// Server or Sentinel, the choice at the top of the General tab. Sentinel: Host lists the Sentinels to ask for
+    /// the primary of <see cref="ServiceName"/>. A saved connection is a Sentinel one when it has a service name.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HostLabel), nameof(HostPlaceholder), nameof(HostTip))]
+    private bool _isSentinel;
+
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private CategoryItem _category;
     [ObservableProperty] private string _user;
@@ -134,6 +143,39 @@ public sealed partial class ConnectionDialogViewModel : DialogViewModel<Connecti
     public bool IsSslVisible => !UseSshTunnel;
 
     public bool IsSshEnabled => EnableSecurity && UseSshTunnel;
+
+    /// <summary>
+    /// The Server | Sentinel buttons. Clicking the chosen one keeps it chosen: the toggle unchecks itself, and the
+    /// notification puts its binding back.
+    /// </summary>
+    [RelayCommand]
+    private void SetSentinel(bool sentinel)
+    {
+        if (sentinel != IsSentinel)
+        {
+            // Sentinel's usual port is 26379; switch it along unless another port was entered.
+            if (sentinel && Port == 6379)
+            {
+                Port = 26379;
+            }
+            else if (!sentinel && Port == 26379)
+            {
+                Port = 6379;
+            }
+
+            IsSentinel = sentinel;
+        }
+
+        OnPropertyChanged(nameof(IsSentinel));
+    }
+
+    public string HostLabel => IsSentinel ? "Sentinels:" : "Host:";
+
+    public string HostPlaceholder => IsSentinel ? "sentinel1:26379, sentinel2:26379, sentinel3:26379" : null;
+
+    public string HostTip => IsSentinel
+        ? "One or more Sentinels, separated by commas. Any of them that answers is asked for the primary. One without a port uses Port."
+        : null;
 
     /// <summary>What ~/.ssh/config says for the SSH address, if it names a Host there.</summary>
     private SshConfigFile.Entry SshConfig => SshConfigFile.Resolve(SshHost?.Trim());
@@ -277,6 +319,7 @@ public sealed partial class ConnectionDialogViewModel : DialogViewModel<Connecti
         Category = Categories.FirstOrDefault(k => k.Id == c.CategoryId) ?? Categories[0];
         NamespaceSeparator = c.NamespaceSeparator;
         ServiceName = c.ServiceName;
+        IsSentinel = c.IsSentinel;
 
         EnableSecurity = c.UseSsl || c.UseSshTunnel;
         UseSsl = c.UseSsl;
@@ -326,7 +369,8 @@ public sealed partial class ConnectionDialogViewModel : DialogViewModel<Connecti
             NamespaceSeparator = NamespaceSeparator,
             FilterPattern = FilterPattern,
             NodeAddressMap = string.IsNullOrWhiteSpace(NodeAddressMap) ? null : NodeAddressMap.Trim(),
-            ServiceName = string.IsNullOrEmpty(ServiceName) ? null : ServiceName,
+            // Server keeps no service name, even one typed before switching back.
+            ServiceName = IsSentinel && !string.IsNullOrWhiteSpace(ServiceName) ? ServiceName.Trim() : null,
             KeyNameStyle = KeyNameStyle.Id,
             UseSsl = EnableSecurity && UseSsl,
             SslPublicKeyPath = SslPublicKeyPath,
@@ -356,11 +400,35 @@ public sealed partial class ConnectionDialogViewModel : DialogViewModel<Connecti
     /// <summary>The checks made before connecting; null when all is well.</summary>
     private string Validate(bool forConnect)
     {
+        if (IsSentinel && string.IsNullOrWhiteSpace(ServiceName))
+        {
+            return "Enter the Service Name the Sentinels watch, such as mymaster.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(Host))
+        {
+            if (IsSentinel)
+            {
+                try
+                {
+                    SentinelAddresses.Parse(Host, (int)(Port ?? 26379));
+                }
+                catch (FormatException ex)
+                {
+                    return $"Sentinels: {ex.Message}";
+                }
+            }
+            else if (Host.Trim().IndexOfAny([',', ';', ' ']) >= 0)
+            {
+                return "Enter one host. To list several Sentinels, choose Sentinel above.";
+            }
+        }
+
         if (forConnect)
         {
             if (string.IsNullOrWhiteSpace(Host))
             {
-                return "Enter a host.";
+                return IsSentinel ? "Enter at least one Sentinel." : "Enter a host.";
             }
 
             if (Port is null)
@@ -463,15 +531,31 @@ public sealed partial class ConnectionDialogViewModel : DialogViewModel<Connecti
 
         try
         {
-            await Task.Run(async () =>
+            var details = await Task.Run(async () =>
             {
                 var options = connection.CreateConfiguration();
                 options.AbortOnConnectFail = true;
 
-                await using var multiplexer = await ConnectionMultiplexer.ConnectAsync(options);
+                if (!connection.IsSentinel)
+                {
+                    await using var multiplexer = await ConnectionMultiplexer.ConnectAsync(options);
+                    return null;
+                }
+
+                // Each Sentinel first, so a failure says which one and why (not reached, not a Sentinel, an
+                // unknown service name) instead of only that the connection failed.
+                var checks = await SentinelProbe.CheckAsync(options, connection.ServiceName);
+
+                if (checks.All(c => c.Primary is null))
+                {
+                    throw new InvalidOperationException(SentinelProbe.Explain(checks));
+                }
+
+                await using var sentinel = await ConnectionMultiplexer.ConnectAsync(options);
+                return SentinelProbe.Describe(checks, sentinel);
             });
 
-            await _dialogs.MessageAsync("Successfully connected!");
+            await _dialogs.MessageAsync(details is null ? "Successfully connected!" : $"Successfully connected!\n\n{details}");
         }
         catch (Exception ex)
         {

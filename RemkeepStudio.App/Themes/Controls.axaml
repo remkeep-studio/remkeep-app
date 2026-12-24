@@ -71,9 +71,12 @@
                 <Setter Property="Margin" Value="-2,12,-2,4" />
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <Grid ColumnDefinitions="Auto,*">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
                             <TextBlock Text="{TemplateBinding Text}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center" />
                             <Rectangle Grid.Column="1" Height="1" Fill="{DynamicResource LineBrush}" VerticalAlignment="Center" />
+                            <ContentPresenter Grid.Column="2" Content="{TemplateBinding RightContent}" Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </Grid>
                     </ControlTemplate>
                 </Setter>
@@ -1143,6 +1146,25 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- A choice of two or three shown as words, the chosen one filled: the Start Window's All / Pinned,
+         the connection dialog's Server / Sentinel (at the end of a c:SectionHeader). Pairs with bindings,
+         one ToggleButton per choice. -->
+    <Style Selector="ToggleButton.segment">
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ToggleButton.segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}" />
+    </Style>
+    <Style Selector="ToggleButton.segment:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ToolCheckedBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource TabItemHeaderForegroundUnselected}" />
+    </Style>
+
     <Style Selector="ToggleButton.eye">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />

@@ -17,6 +17,7 @@ public partial class RedisCommunicator : IRedisService
     private RedisCommunicator()
     {
         _connections = [];
+        ConnectionModel.PrimaryChanged += OnPrimaryChanged;
     }
 
     /// <summary>
@@ -32,7 +33,7 @@ public partial class RedisCommunicator : IRedisService
         RiseLogEvent(new Log
         {
             Connection = conn?.Name,
-            Endpoint = conn?.ConnectionString,
+            Endpoint = conn?.Address,
             Database = databaseId,
             Command = command,
             Target = target,
