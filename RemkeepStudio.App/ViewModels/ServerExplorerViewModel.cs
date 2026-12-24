@@ -842,8 +842,8 @@ public partial class ServerExplorerViewModel : ViewModelBase
 
     /// <summary>
     /// Memory Analyzer, on the database the node is in (the connection's own database from a connection
-    /// node). From a database's own Analyze Memory it opens with that database analyzed; the toolbar
-    /// and menu only preselect the selected node's database.
+    /// node). With a database selected, or from its Analyze Memory, it opens with that database
+    /// analyzed (menu, toolbar and context menu alike); from a folder or key it only preselects the database.
     /// </summary>
     [RelayCommand(CanExecute = nameof(HasServer))]
     private void MemoryAnalyzer(ExplorerNode node)
@@ -859,7 +859,7 @@ public partial class ServerExplorerViewModel : ViewModelBase
             var analyzer = _shell.OpenTool(server.ConnectionId, nameof(Tools.MemoryAnalyzerViewModel),
                 () => new Tools.MemoryAnalyzerViewModel(_redis, _shell, server.ConnectionId, databaseId));
 
-            if (node is { Kind: NodeKind.Database })
+            if (target is { Kind: NodeKind.Database })
             {
                 analyzer.AnalyzeDatabase(databaseId);
             }
