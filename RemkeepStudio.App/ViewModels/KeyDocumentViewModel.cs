@@ -799,7 +799,7 @@ public partial class KeyDocumentViewModel : DocumentViewModel, IConnectionDocume
         if (row.Column2 != value)
         {
             // One transaction, refused when the new member already exists: never merge into another one.
-            if (!await _redis.RenameSortedSetMember(ConnectionId, DatabaseId, KeyName, row.Column2, value, score))
+            if (!await _redis.RenameSortedSetMember(ConnectionId, DatabaseId, KeyName, Stored(row), value, score))
             {
                 await Dialogs.MessageAsync("The sorted set already has that member. Choose another value.", MessageBoxKind.Error);
                 return false;
@@ -807,7 +807,10 @@ public partial class KeyDocumentViewModel : DocumentViewModel, IConnectionDocume
         }
         else
         {
-            await _redis.AddSortedSetValue(ConnectionId, DatabaseId, KeyName, value, score);
+            // Only the score changed: the member as stored, not its text (which loses bytes that aren't UTF-8).
+            await _redis.AddSortedSetValue(ConnectionId, DatabaseId, KeyName, Stored(row), score);
+            ReplaceSelected(row with { Column1 = FormatScore(score), Score = score });
+            return true;
         }
 
         ReplaceSelected(row with { Column1 = FormatScore(score), Column2 = value, Score = score, Bytes = Encoding.UTF8.GetBytes(value) });
@@ -824,7 +827,7 @@ public partial class KeyDocumentViewModel : DocumentViewModel, IConnectionDocume
         }
 
         // One transaction, refused when the new member already exists: the old one would just vanish.
-        if (!await _redis.RenameSetMember(ConnectionId, DatabaseId, KeyName, row.Column2, value))
+        if (!await _redis.RenameSetMember(ConnectionId, DatabaseId, KeyName, Stored(row), value))
         {
             await Dialogs.MessageAsync("The set already has that member. Choose another value.", MessageBoxKind.Error);
             return false;
@@ -843,7 +846,7 @@ public partial class KeyDocumentViewModel : DocumentViewModel, IConnectionDocume
             return true;
         }
 
-        if (!await _redis.SetListValue(ConnectionId, DatabaseId, KeyName, row.Index, row.Column2, value))
+        if (!await _redis.SetListValue(ConnectionId, DatabaseId, KeyName, row.Index, Stored(row), value))
         {
             await Dialogs.MessageAsync("The list has changed since it was loaded, so the value was not saved. Refresh the key and try again.", MessageBoxKind.Error);
             return false;
@@ -852,6 +855,12 @@ public partial class KeyDocumentViewModel : DocumentViewModel, IConnectionDocume
         ReplaceSelected(row with { Column2 = value, Bytes = Encoding.UTF8.GetBytes(value) });
         return true;
     }
+
+    /// <summary>
+    /// A list element or set member as stored, to find it in Redis again. The text in the grid loses bytes that
+    /// aren't UTF-8 (compressed or serialized values), so SREM, ZREM and the list checks would miss them.
+    /// </summary>
+    private static RedisValue Stored(ValueRow row) => row.Bytes is { } bytes ? (RedisValue)bytes : (RedisValue)row.Column2;
 
     /// <summary>Puts the saved element in place of the selected row, keeping it selected.</summary>
     private void ReplaceSelected(ValueRow updated)
@@ -905,14 +914,23 @@ public partial class KeyDocumentViewModel : DocumentViewModel, IConnectionDocume
                 case RedisType.Hash:
                     await _redis.RemoveHashValue(ConnectionId, DatabaseId, KeyName, row.Column1);
                     break;
-                case RedisType.SortedSet:
-                    await _redis.RemoveSortedSetValue(ConnectionId, DatabaseId, KeyName, row.Column2);
-                    break;
-                case RedisType.Set:
-                    await _redis.RemoveSetValue(ConnectionId, DatabaseId, KeyName, row.Column2);
+                case RedisType.SortedSet or RedisType.Set:
+                    var removed = Type == RedisType.Set
+                        ? await _redis.RemoveSetValue(ConnectionId, DatabaseId, KeyName, Stored(row))
+                        : await _redis.RemoveSortedSetValue(ConnectionId, DatabaseId, KeyName, Stored(row));
+
+                    if (!removed)
+                    {
+                        // Removed by someone else since it was loaded: the row goes, as the member has.
+                        await Dialogs.MessageAsync("That member is no longer in the key. Refresh the key to see its current members.",
+                            MessageBoxKind.Error);
+                        await Reload();
+                        return;
+                    }
+
                     break;
                 case RedisType.List:
-                    if (!await _redis.RemoveListValue(ConnectionId, DatabaseId, KeyName, row.Index, row.Column2))
+                    if (!await _redis.RemoveListValue(ConnectionId, DatabaseId, KeyName, row.Index, Stored(row)))
                     {
                         await Dialogs.MessageAsync(
                             "The list has changed since it was loaded, so nothing was removed. Refresh the key and try again.",

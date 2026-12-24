@@ -64,17 +64,17 @@ public interface IRedisService
     Task<IReadOnlyList<(RedisValue Field, RedisValue Value)>> GetHashValues(string connectionId, int databaseId, string keyName, CancellationToken ct = default);
 
     /// <summary>Sets the element at <paramref name="index"/> only if it still equals <paramref name="expectedValue"/>; returns false otherwise.</summary>
-    Task<bool> SetListValue(string connectionId, int databaseId, string keyName, long index, string expectedValue, string value);
+    Task<bool> SetListValue(string connectionId, int databaseId, string keyName, long index, RedisValue expectedValue, string value);
     /// <summary>Removes the single element at <paramref name="index"/> only if it still equals <paramref name="expectedValue"/>; returns false otherwise.</summary>
-    Task<bool> RemoveListValue(string connectionId, int databaseId, string keyName, long index, string expectedValue);
-    Task<bool> RemoveSetValue(string connectionId, int databaseId, string keyName, string value);
-    Task AddSortedSetValue(string connectionId, int databaseId, string keyName, string value, double score);
-    Task<bool> RemoveSortedSetValue(string connectionId, int databaseId, string keyName, string value);
+    Task<bool> RemoveListValue(string connectionId, int databaseId, string keyName, long index, RedisValue expectedValue);
+    Task<bool> RemoveSetValue(string connectionId, int databaseId, string keyName, RedisValue value);
+    Task AddSortedSetValue(string connectionId, int databaseId, string keyName, RedisValue value, double score);
+    Task<bool> RemoveSortedSetValue(string connectionId, int databaseId, string keyName, RedisValue value);
     Task SetHashValue(string connectionId, int databaseId, string keyName, string field, string value);
     Task<bool> RemoveHashValue(string connectionId, int databaseId, string keyName, string field);
     Task<bool> RenameHashField(string connectionId, int databaseId, string keyName, string oldField, string newField, string value);
-    Task<bool> RenameSortedSetMember(string connectionId, int databaseId, string keyName, string oldMember, string newMember, double score);
-    Task<bool> RenameSetMember(string connectionId, int databaseId, string keyName, string oldMember, string newMember);
+    Task<bool> RenameSortedSetMember(string connectionId, int databaseId, string keyName, RedisValue oldMember, string newMember, double score);
+    Task<bool> RenameSetMember(string connectionId, int databaseId, string keyName, RedisValue oldMember, string newMember);
 
     /// <summary>SCANs the keys matching the pattern and measures each with MEMORY USAGE, TYPE and TTL; returns the number measured.</summary>
     Task<long> AnalyzeMemory(string connectionId, int databaseId, string pattern, long maxKeys,

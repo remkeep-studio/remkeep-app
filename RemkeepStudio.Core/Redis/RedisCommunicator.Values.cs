@@ -86,7 +86,7 @@ public partial class RedisCommunicator
     /// <paramref name="expectedValue"/>, so a list that changed since it was loaded is not
     /// overwritten at a position that now holds something else.
     /// </remarks>
-    public Task<bool> SetListValue(string connectionId, int databaseId, string keyName, long index, string expectedValue, string value)
+    public Task<bool> SetListValue(string connectionId, int databaseId, string keyName, long index, RedisValue expectedValue, string value)
     {
         EnsureWritable(connectionId, "LSET", databaseId, keyName);
 
@@ -108,7 +108,7 @@ public partial class RedisCommunicator
     /// placeholder that LREM then removes once, all in one transaction that only runs if that
     /// element is still <paramref name="expectedValue"/>.
     /// </remarks>
-    public Task<bool> RemoveListValue(string connectionId, int databaseId, string keyName, long index, string expectedValue)
+    public Task<bool> RemoveListValue(string connectionId, int databaseId, string keyName, long index, RedisValue expectedValue)
     {
         EnsureWritable(connectionId, "LREM", databaseId, keyName);
 
@@ -127,7 +127,7 @@ public partial class RedisCommunicator
         }, removed => removed ? "OK" : "Not removed: the list changed since it was loaded");
     }
 
-    public Task<bool> RemoveSetValue(string connectionId, int databaseId, string keyName, string value)
+    public Task<bool> RemoveSetValue(string connectionId, int databaseId, string keyName, RedisValue value)
     {
         EnsureWritable(connectionId, "SREM", databaseId, keyName);
 
@@ -136,7 +136,7 @@ public partial class RedisCommunicator
             removed => removed ? "OK" : "Nothing removed: not a member");
     }
 
-    public Task AddSortedSetValue(string connectionId, int databaseId, string keyName, string value, double score)
+    public Task AddSortedSetValue(string connectionId, int databaseId, string keyName, RedisValue value, double score)
     {
         EnsureWritable(connectionId, "ZADD", databaseId, keyName);
 
@@ -145,7 +145,7 @@ public partial class RedisCommunicator
             added => added ? "OK" : "OK, score of existing member updated");
     }
 
-    public Task<bool> RemoveSortedSetValue(string connectionId, int databaseId, string keyName, string value)
+    public Task<bool> RemoveSortedSetValue(string connectionId, int databaseId, string keyName, RedisValue value)
     {
         EnsureWritable(connectionId, "ZREM", databaseId, keyName);
 
@@ -192,7 +192,7 @@ public partial class RedisCommunicator
     /// merged into silently.
     /// </summary>
     /// <returns>False when <paramref name="newMember"/> is already a member; nothing is changed then.</returns>
-    public Task<bool> RenameSortedSetMember(string connectionId, int databaseId, string keyName, string oldMember, string newMember, double score)
+    public Task<bool> RenameSortedSetMember(string connectionId, int databaseId, string keyName, RedisValue oldMember, string newMember, double score)
     {
         EnsureWritable(connectionId, "ZADD", databaseId, keyName);
 
@@ -214,7 +214,7 @@ public partial class RedisCommunicator
     /// <paramref name="newMember"/> is not in the set: otherwise the old member would just disappear.
     /// </summary>
     /// <returns>False when <paramref name="newMember"/> is already a member; nothing is changed then.</returns>
-    public Task<bool> RenameSetMember(string connectionId, int databaseId, string keyName, string oldMember, string newMember)
+    public Task<bool> RenameSetMember(string connectionId, int databaseId, string keyName, RedisValue oldMember, string newMember)
     {
         EnsureWritable(connectionId, "SADD", databaseId, keyName);
 
