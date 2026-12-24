@@ -60,8 +60,10 @@ public sealed class RedisConsoleSession(string connectionId, int database) : IDi
     /// </summary>
     private static readonly Dictionary<string, HashSet<string>> ReadOnlyRefused = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["SHUTDOWN"] = null, ["DEBUG"] = null, ["SAVE"] = null, ["REPLICAOF"] = null, ["SLAVEOF"] = null,
-        ["FAILOVER"] = null, ["EVAL"] = null, ["EVALSHA"] = null, ["FCALL"] = null,
+        ["SHUTDOWN"] = null, ["DEBUG"] = null, ["SAVE"] = null, ["BGSAVE"] = null, ["BGREWRITEAOF"] = null,
+        ["REPLICAOF"] = null, ["SLAVEOF"] = null, ["FAILOVER"] = null, ["EVAL"] = null, ["EVALSHA"] = null, ["FCALL"] = null,
+        // Not flagged "write", but read-only connections refuse PUBLISH everywhere (the Pub/Sub tab too).
+        ["PUBLISH"] = null, ["SPUBLISH"] = null,
         ["CONFIG"] = new(StringComparer.OrdinalIgnoreCase) { "SET", "REWRITE", "RESETSTAT" },
         ["CLIENT"] = new(StringComparer.OrdinalIgnoreCase) { "KILL", "PAUSE", "UNPAUSE", "NO-EVICT", "NO-TOUCH" },
         ["SLOWLOG"] = new(StringComparer.OrdinalIgnoreCase) { "RESET" },
