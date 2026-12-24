@@ -47,6 +47,13 @@ public partial class RedisCommunicator
     {
         EnsureWritable(connectionId, ImportCommand(type), databaseId, keyName);
 
+        // Inside MULTI a refused XADD doesn't stop the rest, so Replace would delete the key and write only part
+        // of it. Refuse entry IDs that XADD would refuse before anything is written.
+        if (type == RedisType.Stream && StreamIdProblem(rows) is { } problem)
+        {
+            throw new InvalidOperationException($"{char.ToUpperInvariant(problem[0])}{problem[1..]} Nothing was written to this key.");
+        }
+
         var db = GetDatabase(connectionId, databaseId);
 
         if (mode == ImportKeyMode.Merge)
@@ -145,6 +152,39 @@ public partial class RedisCommunicator
         }
 
         return tasks;
+    }
+
+    /// <summary>
+    /// Why XADD would refuse a stream's rows (IDs as "ms-seq", already checked by CsvImport): each ID has to be
+    /// above 0-0 and above the one before it. Null when they are all right.
+    /// </summary>
+    internal static string StreamIdProblem(IReadOnlyList<string[]> rows)
+    {
+        (ulong Ms, ulong Seq) previous = (0, 0);
+
+        foreach (var row in rows)
+        {
+            var id = row[0];
+            var dash = id.IndexOf('-');
+
+            if (dash <= 0 ||
+                !ulong.TryParse(id.AsSpan(0, dash), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ms) ||
+                !ulong.TryParse(id.AsSpan(dash + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seq))
+            {
+                return $"\"{id}\" is not a stream entry ID (ms-seq).";
+            }
+
+            if ((ms, seq).CompareTo(previous) <= 0)
+            {
+                return previous == (0UL, 0UL)
+                    ? $"the entry ID {id} has to be greater than 0-0."
+                    : $"the entry ID {id} is not greater than the one before it ({previous.Ms}-{previous.Seq}); stream entries have to be in ascending order.";
+            }
+
+            previous = (ms, seq);
+        }
+
+        return null;
     }
 
     /// <summary>A "score,member" row as a sorted-set entry.</summary>
