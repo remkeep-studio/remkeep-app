@@ -7,15 +7,17 @@ using RemkeepStudio.App.ViewModels.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RemkeepStudio.Core.Configuration;
+using RemkeepStudio.Core.Configuration.Options;
 using RemkeepStudio.Core.Enums;
 
 namespace RemkeepStudio.App.ViewModels.Tools;
 
 /// <summary>
-/// Options, a document tab: Environment (General, Categories,
-/// Fonts, Product Update), Server Explorer and Connection defaults, with a search over the page
-/// names. The theme and fonts apply as they are picked; everything else when the tab closes (or the
-/// app does).
+/// Options, a document tab laid out like Visual Studio's: a tree of groups (Environment, Server Explorer, Keys,
+/// Connection, Tools), each page about one thing, a description under each setting that needs one, and
+/// Reset to Defaults on each page. The search box matches page names and the settings on them. The pages
+/// are only the layout: the settings file keeps its own groups (GeneralOptions and so on). The theme and
+/// fonts apply as they are picked; everything else when the tab closes (or the app does).
 /// </summary>
 public sealed partial class OptionsViewModel : DocumentViewModel
 {
@@ -111,11 +113,20 @@ public sealed partial class OptionsViewModel : DocumentViewModel
 
     public bool IsFonts => SelectedPage?.Key == "fonts";
 
+    public bool IsOutput => SelectedPage?.Key == "output";
+
     public bool IsUpdate => SelectedPage?.Key == "update";
 
     public bool IsExplorer => SelectedPage?.Key == "explorer";
 
+    public bool IsKeys => SelectedPage?.Key == "keys";
+
     public bool IsConnection => SelectedPage?.Key == "connection";
+
+    public bool IsMonitor => SelectedPage?.Key == "monitor";
+
+    /// <summary>Every page but Categories (whose defaults would be no categories) has Reset to Defaults.</summary>
+    public bool CanReset => SelectedPage is { Key: not "categories" };
 
     private IReadOnlyList<OptionsGroup> AllGroups { get; }
 
@@ -126,10 +137,22 @@ public sealed partial class OptionsViewModel : DocumentViewModel
 
         AllGroups =
         [
-            new("Environment", [new("Environment", "General", "general"), new("Environment", "Categories", "categories"),
-                new("Environment", "Fonts", "fonts"), new("Environment", "Product Update", "update")]),
-            new("Server Explorer", [new("Server Explorer", "General", "explorer")]),
-            new("Connection", [new("Connection", "General", "connection")])
+            new("Environment",
+            [
+                new("Environment", "General", "general", "theme light dark startup start window"),
+                new("Environment", "Categories", "categories", "category shape color"),
+                new("Environment", "Fonts", "fonts", "font size text editor server explorer"),
+                new("Environment", "Output", "output", "output window max lines"),
+                new("Environment", "Product Updates", "update", "check for updates")
+            ]),
+            new("Server Explorer", [new("Server Explorer", "General", "explorer", "database name prefix")]),
+            new("Keys", [new("Keys", "General", "keys", "scan page size delete batch bulk progress close dialog")]),
+            new("Connection",
+            [
+                new("Connection", "Defaults", "connection",
+                    "connection timeout execution timeout database discovery limit filter pattern namespace separator key name style")
+            ]),
+            new("Tools", [new("Tools", "Monitor", "monitor", "refresh interval")])
         ];
         Groups = AllGroups;
         _selectedPage = AllGroups[0].Pages[0];
@@ -174,27 +197,106 @@ public sealed partial class OptionsViewModel : DocumentViewModel
 
     partial void OnSelectedPageChanged(OptionsPage value)
     {
-        foreach (var name in new[] { nameof(IsGeneral), nameof(IsCategories), nameof(IsFonts), nameof(IsUpdate), nameof(IsExplorer), nameof(IsConnection) })
+        foreach (var name in new[] { nameof(IsGeneral), nameof(IsCategories), nameof(IsFonts), nameof(IsOutput), nameof(IsUpdate),
+                     nameof(IsExplorer), nameof(IsKeys), nameof(IsConnection), nameof(IsMonitor), nameof(CanReset) })
         {
             OnPropertyChanged(name);
         }
     }
 
-    /// <summary>The search box keeps the pages whose name or group contains the text.</summary>
+    /// <summary>The search box keeps the pages whose group, name or settings contain the text.</summary>
     partial void OnSearchChanged(string value)
     {
-        Groups = string.IsNullOrWhiteSpace(value)
+        var text = value?.Trim();
+
+        Groups = string.IsNullOrEmpty(text)
             ? AllGroups
             :
             [
                 .. AllGroups.Select(g => g with
                     {
-                        Pages = g.Name.Contains(value, StringComparison.OrdinalIgnoreCase)
+                        Pages = g.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
                             ? g.Pages
-                            : [.. g.Pages.Where(p => p.Name.Contains(value, StringComparison.OrdinalIgnoreCase))]
+                            : [.. g.Pages.Where(p => p.Matches(text))]
                     })
                     .Where(g => g.Pages.Count > 0)
             ];
+
+        // Show the first page found, as Visual Studio does, unless the one shown is still listed.
+        if (!Groups.SelectMany(g => g.Pages).Contains(SelectedPage) && Groups.FirstOrDefault()?.Pages.FirstOrDefault() is { } first)
+        {
+            SelectedItem = first;
+        }
+    }
+
+    /// <summary>
+    /// Reset to Defaults at the bottom of a page: that page's settings go back to their first-run values (the
+    /// options classes' Reset). Fonts resets both of its fonts.
+    /// </summary>
+    [RelayCommand]
+    private void ResetPage()
+    {
+        switch (SelectedPage?.Key)
+        {
+            case "general":
+                var general = new GeneralOptions();
+                general.Reset();
+                Theme = Themes.FirstOrDefault(t => t.Id == general.ThemeId) ?? Themes[^1];
+                StartWindowOption = StartWindowOptions.FirstOrDefault(o => o.Id == general.StartWindowOption) ?? StartWindowOptions[0];
+                break;
+            case "fonts":
+                if (Config.Settings is { } s)
+                {
+                    foreach (var (component, font) in s.Fonts.DefaultFonts)
+                    {
+                        if (s.Fonts.Fonts.TryGetValue(component, out var current))
+                        {
+                            current.Name = font.Name;
+                            current.Size = font.Size;
+                        }
+                    }
+
+                    ShowFont();
+                    AppFonts.Apply();
+                }
+
+                break;
+            case "output":
+                OutputLinesLength = Defaults<GeneralOptions>().OutputLinesLength;
+                break;
+            case "update":
+                CheckUpdateOnStartup = Defaults<ProductUpdateOptions>().CheckUpdateOnStartup;
+                break;
+            case "explorer":
+                DatabaseName = Defaults<ServerExplorerGeneralOptions>().DatabaseName;
+                break;
+            case "keys":
+                var keys = Defaults<GeneralOptions>();
+                LoadKeysPageSize = keys.LoadKeysPageSize;
+                DeleteKeysPageSize = keys.DeleteKeysPageSize;
+                CloseDialog = keys.CloseDialog;
+                break;
+            case "connection":
+                var connection = Defaults<ConnectionOptions>();
+                var explorer = Defaults<ServerExplorerGeneralOptions>();
+                ConnectionTimeOut = connection.ConnectionTimeOut;
+                ExecutionTimeOut = connection.ExecutionTimeOut;
+                FilterPattern = connection.FilterPattern;
+                NamespaceSeparator = connection.NamespaceSeparator;
+                DatabaseDiscoveryLimit = explorer.DatabaseDiscoveryLimit;
+                KeyNameStyle = KeyNameStyles.FirstOrDefault(k => k.Id == explorer.KeyNameStyle) ?? KeyNameStyles[0];
+                break;
+            case "monitor":
+                MonitorRefreshInterval = Defaults<GeneralOptions>().MonitorRefreshInterval;
+                break;
+        }
+    }
+
+    private static T Defaults<T>() where T : IOptions, new()
+    {
+        var options = new T();
+        options.Reset();
+        return options;
     }
 
     /// <summary>The theme applies as soon as it is picked.</summary>

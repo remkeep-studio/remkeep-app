@@ -9,9 +9,9 @@
              x:DataType="vm:OptionsViewModel">
 
     <!--
-        Options: search box (8,8) and the read-only path box (252,8);
-        the pages tree (8,46) 230 wide; each page a 380 px panel at (252,46) with absolute positions,
-        a label above each 230 px editor, the editor 20 px below its label (16 px label + 4 px gap).
+        Options, laid out like Visual Studio's: the search box over the pages tree (230 wide), the page's path
+        and the page to the right. A page is a form (label, 230 px editor, a gray description under it where
+        the setting needs one), then Reset to Defaults. Categories keeps its absolute layout (Canvas.page).
     -->
     <UserControl.Styles>
         <!-- Pages stretch to the right edge; editors keep their fixed widths -->
@@ -41,6 +41,15 @@
             <Setter Property="Width" Value="230" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
+        <!-- A setting's description, 4 px under its editor (the form's spacing); under a check box it starts
+             where the check box's text does (indent) -->
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxWidth" Value="440" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="8,230,14,380,*" RowDefinitions="8,26,12,*,8">
@@ -67,37 +76,29 @@
         </TreeView>
 
         <ScrollViewer Grid.Row="3" Grid.Column="3" Grid.ColumnSpan="2" Margin="0,0,8,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
             <Panel>
 
-                <!-- Environment > General (pnlGeneral) -->
+                <!-- Environment > General -->
                 <StackPanel Classes="form page" IsVisible="{Binding IsGeneral}">
-                    <c:SectionHeader Text="Visual Settings" />
-                    <TextBlock Text="Theme:" />
+                    <c:SectionHeader Text="Theme" />
+                    <TextBlock Text="Color theme:" />
                     <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}">
                         <ComboBox.ItemTemplate><DataTemplate x:DataType="d:ComboItem"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                     </ComboBox>
+                    <TextBlock Classes="hint" Text="Use system settings follows the system's light or dark mode." />
 
-                    <c:SectionHeader Text="Environment Settings" />
+                    <c:SectionHeader Text="Startup" />
                     <TextBlock Text="At startup:" />
                     <ComboBox ItemsSource="{Binding StartWindowOptions}" SelectedItem="{Binding StartWindowOption}">
                         <ComboBox.ItemTemplate><DataTemplate x:DataType="d:ComboItem"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                     </ComboBox>
-
-                    <c:SectionHeader Text="General Settings" />
-                    <TextBlock Text="Page size when loading keys:" />
-                    <NumericUpDown Value="{Binding LoadKeysPageSize}" Minimum="1" Maximum="1000000" Increment="1000" FormatString="0" />
-                    <TextBlock Classes="next" Text="Output Max Lines Count:" />
-                    <NumericUpDown Value="{Binding OutputLinesLength}" Minimum="10" Maximum="1000000" Increment="100" FormatString="0" />
-                    <TextBlock Classes="next" Text="Page size when deleting keys:" />
-                    <NumericUpDown Value="{Binding DeleteKeysPageSize}" Minimum="1" Maximum="1000000" Increment="1000" FormatString="0" />
-                    <TextBlock Classes="next" Text="Monitor Refresh Interval (sec):" />
-                    <NumericUpDown Value="{Binding MonitorRefreshInterval}" Minimum="1" Maximum="3600" FormatString="0" />
-                    <CheckBox Classes="next" Content="Close Dialog When Progress Finishes" IsChecked="{Binding CloseDialog}" />
+                    <TextBlock Classes="hint" Text="The Start Window lists your recent connections. You can open it again from the View menu." />
                 </StackPanel>
 
                 <!-- Environment > Categories (pnlCategory): the grid, + and - at its right -->
                 <Canvas Classes="page" Height="370" IsVisible="{Binding IsCategories}">
-                    <c:SectionHeader Text="Category Settings" Canvas.Left="0" Canvas.Top="0" />
+                    <c:SectionHeader Text="Categories" Canvas.Left="0" Canvas.Top="0" />
                     <DataGrid ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" HeadersVisibility="Column"
                               Canvas.Left="2" Canvas.Top="24" Width="336" Height="340">
                         <DataGrid.Columns>
@@ -146,9 +147,9 @@
                     </Button>
                 </Canvas>
 
-                <!-- Environment > Fonts (pnlFont) -->
+                <!-- Environment > Fonts -->
                 <StackPanel Classes="form page" IsVisible="{Binding IsFonts}">
-                    <c:SectionHeader Text="Fonts Settings" />
+                    <c:SectionHeader Text="Fonts" />
                     <TextBlock Text="Show settings for:" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ComboBox ItemsSource="{Binding FontComponents}" SelectedItem="{Binding FontComponent}">
@@ -157,6 +158,7 @@
                         <Button Classes="cmd" Content="Use Default" Command="{Binding UseDefaultFontCommand}"
                                 Width="100" Height="26" HorizontalContentAlignment="Center" />
                     </StackPanel>
+                    <TextBlock Classes="hint" Text="Text Editor is the font of value editors, the console and the Output window." />
                     <TextBlock Classes="next" Text="Font:" />
                     <ComboBox ItemsSource="{Binding FontNames}" SelectedItem="{Binding FontName}" MaxDropDownHeight="300" />
                     <TextBlock Classes="next" Text="Size:" />
@@ -168,44 +170,87 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Environment > Product Update (pnlProductUpdate) -->
-                <StackPanel Classes="form page" IsVisible="{Binding IsUpdate}">
-                    <c:SectionHeader Text="Product Update Settings" />
-                    <CheckBox Content="Check for updates on application start" IsChecked="{Binding CheckUpdateOnStartup}" />
+                <!-- Environment > Output -->
+                <StackPanel Classes="form page" IsVisible="{Binding IsOutput}">
+                    <c:SectionHeader Text="Output window" />
+                    <TextBlock Text="Max lines:" />
+                    <NumericUpDown Value="{Binding OutputLinesLength}" Minimum="10" Maximum="1000000" Increment="100" FormatString="0" />
+                    <TextBlock Classes="hint" Text="When there are more, the oldest lines are removed." />
                 </StackPanel>
 
-                <!-- Server Explorer > General (pnlServerExplorer) -->
-                <StackPanel Classes="form page" IsVisible="{Binding IsExplorer}">
-                    <c:SectionHeader Text="Default Settings" />
-                    <TextBlock Text="Database Discovery Limit:" />
-                    <NumericUpDown Value="{Binding DatabaseDiscoveryLimit}" Minimum="1" Maximum="99999" FormatString="0" />
-                    <TextBlock Classes="next" Text="Key Name Style in Folder:" />
-                    <ComboBox ItemsSource="{Binding KeyNameStyles}" SelectedItem="{Binding KeyNameStyle}">
-                        <ComboBox.ItemTemplate><DataTemplate x:DataType="d:ComboItem"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-                    </ComboBox>
+                <!-- Environment > Product Updates -->
+                <StackPanel Classes="form page" IsVisible="{Binding IsUpdate}">
+                    <c:SectionHeader Text="Product updates" />
+                    <CheckBox Content="Check for updates when the app starts" IsChecked="{Binding CheckUpdateOnStartup}" />
+                    <TextBlock Classes="hint indent" Text="Only an available update is shown. Help > Check for Updates checks at any time." />
+                </StackPanel>
 
-                    <c:SectionHeader Text="Display Settings" />
-                    <TextBlock Text="Database Name:" />
+                <!-- Server Explorer > General -->
+                <StackPanel Classes="form page" IsVisible="{Binding IsExplorer}">
+                    <c:SectionHeader Text="Databases" />
+                    <TextBlock Text="Database name prefix:" />
                     <TextBox Text="{Binding DatabaseName}" />
+                    <TextBlock Classes="hint" Text="Server Explorer names each database with this prefix and its number." />
                     <TextBlock Classes="next" Text="Sample:" />
                     <TextBox Text="{Binding DatabaseNameSample, Mode=OneWay}" IsReadOnly="True" />
                 </StackPanel>
 
-                <!-- Connection > General (pnlConnection) -->
+                <!-- Keys > General -->
+                <StackPanel Classes="form page" IsVisible="{Binding IsKeys}">
+                    <c:SectionHeader Text="Loading" />
+                    <TextBlock Text="Keys per SCAN call:" />
+                    <NumericUpDown Value="{Binding LoadKeysPageSize}" Minimum="1" Maximum="1000000" Increment="1000" FormatString="0" />
+                    <TextBlock Classes="hint" Text="How many keys, or set, hash and sorted set items, each SCAN asks the server for. Larger pages load faster; smaller ones keep each call short." />
+
+                    <c:SectionHeader Text="Bulk operations" />
+                    <TextBlock Text="Keys per batch when deleting:" />
+                    <NumericUpDown Value="{Binding DeleteKeysPageSize}" Minimum="1" Maximum="1000000" Increment="1000" FormatString="0" />
+                    <TextBlock Classes="hint" Text="Delete Keys sends this many DEL commands at once, then waits for their replies. Stop takes effect between batches." />
+                    <CheckBox Classes="next" Content="Close the dialog when it finishes" IsChecked="{Binding CloseDialog}" />
+                    <TextBlock Classes="hint indent" Text="Delete Keys, Set TTL and Copy Database close as soon as they are done, instead of waiting for Close." />
+                </StackPanel>
+
+                <!-- Connection > Defaults: what new connections start with (each has its own on its Advanced tab) -->
                 <StackPanel Classes="form page" IsVisible="{Binding IsConnection}">
-                    <c:SectionHeader Text="Default Timeouts" />
-                    <TextBlock Text="Connection Timeout (sec):" />
+                    <TextBlock Classes="hint" Text="New connections start with these values. Each connection can change them on its Advanced tab." />
+                    <c:SectionHeader Text="Timeouts" />
+                    <TextBlock Text="Connection timeout (sec):" />
                     <NumericUpDown Value="{Binding ConnectionTimeOut}" Minimum="1" Maximum="99999" FormatString="0" />
-                    <TextBlock Classes="next" Text="Execution Timeout (sec):" />
+                    <TextBlock Classes="next" Text="Execution timeout (sec):" />
                     <NumericUpDown Value="{Binding ExecutionTimeOut}" Minimum="1" Maximum="99999" FormatString="0" />
 
-                    <c:SectionHeader Text="Keys Default Settings" />
-                    <TextBlock Text="Default Filter (pattern):" />
+                    <c:SectionHeader Text="Databases" />
+                    <TextBlock Text="Database discovery limit:" />
+                    <NumericUpDown Value="{Binding DatabaseDiscoveryLimit}" Minimum="1" Maximum="99999" FormatString="0" />
+                    <TextBlock Classes="hint" Text="When a connection shows all databases (Database: All), Server Explorer lists at most this many." />
+
+                    <c:SectionHeader Text="Keys" />
+                    <TextBlock Text="Default filter (pattern):" />
                     <TextBox Text="{Binding FilterPattern}" />
-                    <TextBlock Classes="next" Text="Namespace Separator:" />
+                    <TextBlock Classes="hint" Text="Server Explorer loads only the keys that match, such as user:*." />
+                    <TextBlock Classes="next" Text="Namespace separators:" />
                     <TextBox Text="{Binding NamespaceSeparator}" />
+                    <TextBlock Classes="hint" Text="Characters that split key names into folders." />
+                    <TextBlock Classes="next" Text="Key name style in folders:" />
+                    <ComboBox ItemsSource="{Binding KeyNameStyles}" SelectedItem="{Binding KeyNameStyle}">
+                        <ComboBox.ItemTemplate><DataTemplate x:DataType="d:ComboItem"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="hint" Text="Short Name shows the part after the folder; Full Name the whole key." />
+                </StackPanel>
+
+                <!-- Tools > Monitor -->
+                <StackPanel Classes="form page" IsVisible="{Binding IsMonitor}">
+                    <c:SectionHeader Text="Monitor" />
+                    <TextBlock Text="Refresh interval (sec):" />
+                    <NumericUpDown Value="{Binding MonitorRefreshInterval}" Minimum="1" Maximum="3600" FormatString="0" />
+                    <TextBlock Classes="hint" Text="How often the Monitor tab asks the server for its numbers (INFO). Applies to Monitor tabs opened afterwards." />
                 </StackPanel>
             </Panel>
+
+            <!-- Visual Studio's "Reset ..." button: this page's settings back to their first-run values -->
+            <Button Classes="cmd" Content="Reset to Defaults" Command="{Binding ResetPageCommand}" IsVisible="{Binding CanReset}"
+                    HorizontalAlignment="Left" VerticalContentAlignment="Center" Margin="2,24,0,8" />
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>

@@ -24,7 +24,7 @@ public partial class OutputViewModel : PanelViewModel
 
     public ObservableCollection<string> Lines { get; } = [];
 
-    /// <summary>Options > Output Max Lines Count (GeneralOptions.OutputLinesLength); the oldest lines go first.</summary>
+    /// <summary>Options > Environment > Output, "Max lines" (GeneralOptions.OutputLinesLength); the oldest lines go first.</summary>
     public int MaxLines
     {
         get;

@@ -152,7 +152,7 @@ public abstract partial class BulkKeysDialogViewModel : DialogViewModel
     }
 
     /// <summary>
-    /// "Finished successfully": closes right away when Options > Close dialog is on, else hides OK and
+    /// "Finished successfully": closes right away when Options > Keys > General, "Close the dialog when it finishes", is on, else hides OK and
     /// leaves Close, which then returns OK.
     /// </summary>
     protected bool Finish()

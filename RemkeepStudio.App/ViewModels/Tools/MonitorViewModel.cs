@@ -7,7 +7,7 @@ using RemkeepStudio.Core.Redis;
 namespace RemkeepStudio.App.ViewModels.Tools;
 
 /// <summary>
-/// Monitor, one tab per connection: INFO every Options > Monitor Refresh Interval seconds. Tiles for
+/// Monitor, one tab per connection: INFO every Options > Tools > Monitor "Refresh interval" seconds. Tiles for
 /// commands/sec, hit ratio, clients, memory and network in/out (each in its own color, with min / avg /
 /// max over the last minute), a strip of server facts, charts of memory, CPU and the keys of each
 /// database over the last minute, and the busiest commands (INFO commandstats). The tiles already chart

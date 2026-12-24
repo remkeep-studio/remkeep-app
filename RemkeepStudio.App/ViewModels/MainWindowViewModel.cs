@@ -911,7 +911,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     #region Tools and Help
 
-    /// <summary>At startup, when Options > Product Update asks for it: only an available update is shown (Program.CheckForUpdates).</summary>
+    /// <summary>At startup, when Options > Environment > Product Updates asks for it: only an available update is shown (Program.CheckForUpdates).</summary>
     public async Task CheckForUpdatesOnStartupAsync()
     {
         if (Config.Settings?.ProductUpdate.CheckUpdateOnStartup != true)
