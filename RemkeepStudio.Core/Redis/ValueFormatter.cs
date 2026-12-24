@@ -129,17 +129,17 @@ public static class ValueFormatter
 
         try
         {
-            var reader = new MessagePackReader(bytes);
+            using var reader = new MessagePackReader(bytes.AsSpan());
             reader.Skip();
 
             // ConvertToJson happily reads a prefix; trailing bytes mean this was not one MessagePack value.
-            if (reader.Consumed != bytes.Length)
+            if (reader.BytesConsumed != bytes.Length)
             {
-                error = $"Only the first {reader.Consumed:N0} of {bytes.Length:N0} bytes form a MessagePack value.";
+                error = $"Only the first {reader.BytesConsumed:N0} of {bytes.Length:N0} bytes form a MessagePack value.";
                 return false;
             }
 
-            json = MessagePackSerializer.ConvertToJson(bytes);
+            json = MessagePackSerializer.ConvertToJson(bytes.AsSpan());
             return true;
         }
         catch (Exception ex) when (ex is MessagePackSerializationException or EndOfStreamException or InvalidOperationException)
