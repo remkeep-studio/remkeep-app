@@ -39,8 +39,6 @@
             <SolidColorBrush x:Key="GridBackground" Color="#282828" />
             <SolidColorBrush x:Key="SubtleForeground" Color="#9D9D9D" />
             <SolidColorBrush x:Key="AccentBrush" Color="#14A06C" />
-            <BoxShadows x:Key="FocusLine">inset 0 -1 0 0 #14A06C</BoxShadows>
-            <BoxShadows x:Key="FocusLineThick">inset 0 -2 0 0 #14A06C</BoxShadows>
             <SolidColorBrush x:Key="CommandButtonBackground" Color="#353535" />
             <!-- Editors, lines and grids -->
             <SolidColorBrush x:Key="EditorBackground" Color="#2C2C2C" />
@@ -69,9 +67,11 @@
                 <GradientStop Offset="0.96" Color="#303030" />
                 <GradientStop Offset="0.962" Color="#353535" />
             </LinearGradientBrush>
-            <LinearGradientBrush x:Key="EditorBorderFocus" StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Offset="0.96" Color="#303030" />
-                <GradientStop Offset="0.962" Color="#14A06C" />
+            <LinearGradientBrush x:Key="EditorBorderFocus" StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
+                <LinearGradientBrush.Transform><ScaleTransform ScaleY="-1" /></LinearGradientBrush.Transform>
+                <GradientStop Offset="0" Color="#14A06C" />
+                <GradientStop Offset="0.66" Color="#14A06C" />
+                <GradientStop Offset="0.67" Color="#303030" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="LineBrush" Color="#3A3A3A" />
             <SolidColorBrush x:Key="GridHeaderBackground" Color="#282828" />
@@ -153,8 +153,6 @@
             <SolidColorBrush x:Key="ToolbarGrip" Color="#E8E8E8" />
             <SolidColorBrush x:Key="SubtleForeground" Color="#5E5E5E" />
             <SolidColorBrush x:Key="AccentBrush" Color="#007F52" />
-            <BoxShadows x:Key="FocusLine">inset 0 -1 0 0 #007F52</BoxShadows>
-            <BoxShadows x:Key="FocusLineThick">inset 0 -2 0 0 #007F52</BoxShadows>
             <SolidColorBrush x:Key="CommandButtonBackground" Color="#FDFDFD" />
             <!-- Editors, lines and grids -->
             <SolidColorBrush x:Key="EditorBackground" Color="#FDFDFD" />
@@ -186,9 +184,13 @@
                 <GradientStop Offset="0.96" Color="#EEEEEE" />
                 <GradientStop Offset="0.962" Color="#DBDBDB" />
             </LinearGradientBrush>
-            <LinearGradientBrush x:Key="EditorBorderFocus" StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Offset="0.96" Color="#EEEEEE" />
-                <GradientStop Offset="0.962" Color="#007F52" />
+            <!-- Focused editors: the bottom 2 px green at any height (3 px measured from the top, then
+                 flipped), with a 2 px bottom border (EditorFocusThickness) so the band follows the corners -->
+            <LinearGradientBrush x:Key="EditorBorderFocus" StartPoint="0,0" EndPoint="0,3" TransformOrigin="50%,50%">
+                <LinearGradientBrush.Transform><ScaleTransform ScaleY="-1" /></LinearGradientBrush.Transform>
+                <GradientStop Offset="0" Color="#007F52" />
+                <GradientStop Offset="0.66" Color="#007F52" />
+                <GradientStop Offset="0.67" Color="#EEEEEE" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="LineBrush" Color="#E5E5E5" />
             <SolidColorBrush x:Key="GridHeaderBackground" Color="#F9F9F9" />
@@ -250,6 +252,8 @@
     <!-- Windows 11's control corner radius: editors, buttons, lists, trees, grids, group boxes and
          panes. Fluent's own templates read the same key. -->
     <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+    <!-- A focused editor's border: 2 px at the bottom, green (EditorBorderFocus), curving up at the corners -->
+    <Thickness x:Key="EditorFocusThickness">1,1,1,2</Thickness>
 
     <!-- Scroll bar thickness (the ScrollBar theme in Controls.axaml; the grid template reads it too).
          Even, so the 6 px thumb and 8 px arrows center on whole pixels. -->

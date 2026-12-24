@@ -748,9 +748,10 @@
     </Style>
 
     <!-- Editors (TextBox, ComboBox, NumericUpDown): white with a light border whose bottom row is
-         darker while editable (EditorBorderEdge); focus turns the bottom two rows green (the border's
-         last row plus a 1 px inset line). Read-only and disabled ones are a shade darker with a plain
-         border. The edge brushes are cut for the 26 px editor height; memos keep a plain border. -->
+         darker while editable (EditorBorderEdge); focus makes the bottom border 2 px and green
+         (EditorFocusThickness, EditorBorderFocus), curving up at the rounded corners. Read-only and
+         disabled ones are a shade darker with a plain border. The edge brush is cut for the 26 px
+         editor height, so memos keep a plain border until focused. -->
     <Style Selector="TextBox">
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="MinHeight" Value="26" />
@@ -815,22 +816,22 @@
     <Style Selector="TextBox:not(.value):not(.flat):not(#PART_TextBox):not(#PART_EditableTextBox):focus /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource EditorBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorderFocus}" />
-        <Setter Property="BoxShadow" Value="{DynamicResource FocusLine}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource EditorFocusThickness}" />
     </Style>
     <Style Selector="TextBox.memo:not(.value):not(.flat):not(#PART_TextBox):not(#PART_EditableTextBox):focus /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="{DynamicResource EditorBorder}" />
-        <Setter Property="BoxShadow" Value="{DynamicResource FocusLineThick}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EditorBorderFocus}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource EditorFocusThickness}" />
     </Style>
     <!-- A focused read-only box stays as it is: no accent line, no white fill -->
     <Style Selector="TextBox[IsReadOnly=True]:not(.value):not(.flat):focus /template/ Border#PART_BorderElement, TextBox[IsReadOnly=True]:not(.value):not(.flat):pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource EditorReadOnlyBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorder}" />
-        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="TextBox:not(.value):not(.flat):not(#PART_TextBox):not(#PART_EditableTextBox):disabled /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource ShellBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorder}" />
-        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
 
     <Style Selector="ComboBox">
@@ -851,7 +852,7 @@
     <Style Selector="ComboBox:focus /template/ Border#Background, ComboBox:focus-within /template/ Border#Background, ComboBox:dropdownopen /template/ Border#Background">
         <Setter Property="Background" Value="{DynamicResource EditorBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorderFocus}" />
-        <Setter Property="BoxShadow" Value="{DynamicResource FocusLine}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource EditorFocusThickness}" />
     </Style>
     <!-- Pressed (Fluent darkens it): the editor color, as on hover and focus -->
     <Style Selector="ComboBox:pressed /template/ Border#Background">
@@ -867,7 +868,7 @@
     <Style Selector="ComboBox.inline /template/ Border#Background, ComboBox.inline:pointerover /template/ Border#Background, ComboBox.inline:focus /template/ Border#Background, ComboBox.inline:focus-within /template/ Border#Background, ComboBox.inline:dropdownopen /template/ Border#Background, ComboBox.inline:pressed /template/ Border#Background">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <!-- Text where a text box has it: 6 px from the left edge (border + TextBox's 5 px padding) and
          centered (Fluent's 12,5,0,7 put it 12 px in and 1 px high). The editable combo's text box
@@ -913,7 +914,6 @@
     <Style Selector="TextBox#PART_EditableTextBox /template/ Border#PART_BorderElement, TextBox#PART_EditableTextBox:pointerover /template/ Border#PART_BorderElement, TextBox#PART_EditableTextBox:focus /template/ Border#PART_BorderElement, TextBox#PART_EditableTextBox:disabled /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="ComboBox[IsEditable=True] /template/ PathIcon#DropDownGlyph">
@@ -943,7 +943,6 @@
     <Style Selector="TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement, TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement, TextBox#PART_TextBox:disabled /template/ Border#PART_BorderElement, TextBox.flat:pointerover /template/ Border#PART_BorderElement, TextBox.flat:focus /template/ Border#PART_BorderElement, TextBox.flat:disabled /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="NumericUpDown:disabled">
@@ -965,19 +964,21 @@
     </Style>
     <Style Selector="NumericUpDown[IsReadOnly=True] /template/ ButtonSpinner /template/ Border#SpinBorder, NumericUpDown[IsReadOnly=True] /template/ ButtonSpinner:pointerover /template/ Border#SpinBorder, NumericUpDown[IsReadOnly=True] /template/ ButtonSpinner:focus-within /template/ Border#SpinBorder">
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorder}" />
-        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="NumericUpDown[IsReadOnly=True] /template/ Grid#PART_SpinnerPanel">
         <Setter Property="Opacity" Value="0.4" />
     </Style>
-    <!-- The border brush comes from the styles below, not the template, so each state can set it -->
+    <!-- The border brush comes from the styles below, not the template, so each state can set it. The
+         border is drawn behind the content, not around it, so the focused 2 px bottom never moves the text. -->
     <Style Selector="ButtonSpinner">
         <Setter Property="Template">
             <ControlTemplate>
                 <DataValidationErrors>
-                    <Border Name="SpinBorder" Background="{TemplateBinding Background}" BorderThickness="1"
-                            CornerRadius="{TemplateBinding CornerRadius}" MinHeight="{TemplateBinding MinHeight}">
-                        <DockPanel>
+                    <Panel MinHeight="{TemplateBinding MinHeight}">
+                        <Border Name="SpinBorder" Background="{TemplateBinding Background}" BorderThickness="1"
+                                CornerRadius="{TemplateBinding CornerRadius}" />
+                        <DockPanel Margin="1">
                             <Grid Name="PART_SpinnerPanel" DockPanel.Dock="Right" RowDefinitions="*,*" Width="14" Margin="0,2,3,2"
                                   IsVisible="{TemplateBinding ShowButtonSpinner}">
                                 <RepeatButton Name="PART_IncreaseButton" Classes="spin">
@@ -992,7 +993,7 @@
                                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </DockPanel>
-                    </Border>
+                    </Panel>
                 </DataValidationErrors>
             </ControlTemplate>
         </Setter>
@@ -1005,7 +1006,7 @@
     </Style>
     <Style Selector="ButtonSpinner:focus-within /template/ Border#SpinBorder">
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorderFocus}" />
-        <Setter Property="BoxShadow" Value="{DynamicResource FocusLine}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource EditorFocusThickness}" />
     </Style>
     <Style Selector="ButtonSpinner:disabled /template/ Border#SpinBorder">
         <Setter Property="BorderBrush" Value="{DynamicResource EditorBorder}" />
